@@ -1,0 +1,62 @@
+name: Verify
+run-name: Verify ${{ inputs.ticket || 'baseline' }}
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Random request ID (32 lowercase hex characters)
+        required: true
+        type: string
+      report:
+        description: 'Public verification contract v1 (counts only)'
+        required: true
+        type: string
+        default: '{"v":1,"passed":1,"failed":0,"skipped":0}'
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate request and enforce test results
+        shell: python
+        env:
+          REQUEST_ID: ${{ inputs.ticket }}
+          REPORT: ${{ inputs.report }}
+        run: |
+          import json, os, re, sys
+          def verify(raw):
+              counts = json.loads(raw)
+              if type(counts) != dict or set(counts) != {'v','passed','failed','skipped'}:
+                  raise ValueError('Expected v, passed, failed and skipped')
+              if any(type(n) != int or not 0 <= n <= 10000000 for n in counts.values()) or counts['v'] != 1:
+                  raise ValueError('Invalid count or contract version')
+              if counts['failed']:
+                  raise ValueError(f"{counts['failed']} failed checks. Inspect the private log by request ID.")
+              if not counts['passed']:
+                  raise ValueError('No checks passed')
+              if counts['skipped']:
+                  raise ValueError('Skipped checks require review')
+              return counts['passed']
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              good = dict(v=1, passed=1, failed=0, skipped=0)
+              assert verify(json.dumps(good)) == 1
+              for patch in [dict(failed=1),dict(passed=0),dict(skipped=1),dict(passed=True),dict(v=2),dict(extra=0)]:
+                  try: verify(json.dumps({**good, **patch}))
+                  except ValueError: continue
+                  sys.exit('Negative fixture unexpectedly passed')
+              msg = 'Verifier self-test passed (7 fixtures). No application results submitted.'
+          else:
+              try:
+                  if not re.fullmatch('[a-f0-9]{32}',os.environ['REQUEST_ID']):
+                      raise ValueError('Invalid request ID')
+                  passed = verify(os.environ['REPORT'])
+                  msg = f'Accepted report with {passed} passed checks, zero failures and zero skips.'
+              except ValueError as e:
+                  print(f'::error::{e}')
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(f'**Rejected** — {e}',file=f)
+                  sys.exit(1)
+          print(msg)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(msg,file=f)
