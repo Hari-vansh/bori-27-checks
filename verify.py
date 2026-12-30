@@ -46,6 +46,7 @@ def run():
             assert parts(b'hello\n@demo')[0]=='    hello\n    ＠demo'
             assert len(parts(b'a'*10001))==2
             if result.returncode:
+                print(result.stdout.decode('utf8','replace')[-1600:])
                 stage('Fixture failed with exit '+str(result.returncode))
                 return 1
             stage('Fixture and log formatting passed.')
