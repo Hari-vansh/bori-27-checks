@@ -27,7 +27,7 @@ def parts(raw):
             (text[n:n+10000] for n in range(0,len(text),10000))] or ['    (empty)']
 
 def execute(src):
-    return sp.run(['docker','run','--rm','--network=none','--cap-drop=ALL',
+    return sp.run(['docker','run','--rm','--network=none','--user',f'{os.getuid()}:{os.getgid()}','--cap-drop=ALL',
         '--security-opt=no-new-privileges','--pids-limit=256','--memory=2g',
         '-v',str(src)+':/project','-w','/project','python:3.12-slim',
         'bash','ci/verify.sh'],stdout=sp.PIPE,stderr=sp.STDOUT,timeout=900,
