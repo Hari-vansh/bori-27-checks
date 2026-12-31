@@ -29,7 +29,7 @@ def parts(raw):
 def execute(src):
     return sp.run(['docker','run','--rm','--network=none','--user',f'{os.getuid()}:{os.getgid()}','--cap-drop=ALL',
         '--security-opt=no-new-privileges','--pids-limit=256','--memory=2g',
-        '-v',str(src)+':/project','-w','/project','python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76',
+        '-v',str(src)+':/project','-w','/project','offline-checks:local',
         'bash','ci/verify.sh'],stdout=sp.PIPE,stderr=sp.STDOUT,timeout=900,
         env={'PATH':os.environ['PATH'],'HOME':os.environ['HOME']})
 
