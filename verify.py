@@ -52,7 +52,7 @@ def run():
             stage('Fixture and log formatting passed.')
             return 0
         stage('Checking request format and private access')
-        if not re.fullmatch(r'[0-9a-f]{32} [0-9a-f]{64}(?: qwen)?',req):
+        if not re.fullmatch(r'[0-9a-f]{32} [0-9a-f]{64}(?: qwen(?:-eval)?)?',req):
             raise RuntimeError('Invalid REQUEST format')
         ticket, digest, *_ = req.split()
         stage('Request '+ticket)
