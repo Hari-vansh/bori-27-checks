@@ -8,7 +8,7 @@ def stage(text):
         print('- '+text,file=f)
 
 def api(path, data=None):
-    args = ['gh','api','repos/'+repo+'/'+path]
+    args = ['gh','api','repos/'+repo+('/'+path if path else '')]
     if data is not None:
         args += ['--input','-']
     for i in range(3):
@@ -20,6 +20,15 @@ def api(path, data=None):
         if data or status in ('401','403','404','422'): break
         time.sleep(2**i)
     raise RuntimeError('GitHub API '+status+' — check repository selection, token expiry, Contents read and Issues write')
+
+def canonical_source(info, owner_id):
+    # Resolve account renames on a metadata GET before issuing any POST.
+    name = info.get('full_name')
+    if (not owner_id.isdecimal() or str(info.get('owner', {}).get('id')) != owner_id
+            or info.get('private') is not True or info.get('archived') is not False
+            or not isinstance(name, str) or not re.fullmatch(r'[\w.-]+/[\w.-]+', name)):
+        raise RuntimeError('Private source identity check failed')
+    return name
 
 def parts(raw):
     text = raw.decode('utf8','replace').replace('\x00','?').replace('@','＠')
@@ -59,6 +68,7 @@ def run():
         repo = os.getenv('SOURCE_REPO','')
         if not re.fullmatch(r'[\w.-]+/[\w.-]+',repo) or not os.getenv('GH_TOKEN'):
             raise RuntimeError('Missing SOURCE_REPO or SOURCE_TOKEN in Actions secrets')
+        repo = canonical_source(json.loads(api('')), os.getenv('GITHUB_REPOSITORY_OWNER_ID',''))
         sha = json.loads(api('commits/main'))['sha']
         if hashlib.sha256(sha.encode()).hexdigest()!=digest:
             raise RuntimeError('Source main changed. Submit a fresh request.')
